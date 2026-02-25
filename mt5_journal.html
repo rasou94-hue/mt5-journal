@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>RAJA MT5 Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body {
+    margin:0;
+    font-family: Arial;
+    background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+    color: white;
+}
+.container {
+    width: 95%;
+    margin: auto;
+    padding: 20px;
+}
+h1 { text-align:center; }
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+    margin-top: 20px;
+}
+.card {
+    background: rgba(255,255,255,0.1);
+    padding: 15px;
+    border-radius: 10px;
+    text-align:center;
+    font-size:18px;
+}
+input {
+    padding:10px;
+    margin:10px;
+}
+canvas {
+    background:white;
+    border-radius:10px;
+    margin-top:20px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h1>🏆 RAJA Real Account Dashboard</h1>
+
+<input type="file" id="fileInput" accept=".html">
+
+<div class="dashboard">
+<div class="card">Net Profit<br>$<span id="netProfit">0</span></div>
+<div class="card">Win Rate<br><span id="winRate">0%</span></div>
+<div class="card">Profit Factor<br><span id="pf">0</span></div>
+<div class="card">Max Drawdown<br><span id="dd">0%</span></div>
+<div class="card">Total Trades<br><span id="totalTrades">0</span></div>
+<div class="card">Largest Win<br>$<span id="largestWin">0</span></div>
+<div class="card">Largest Loss<br>$<span id="largestLoss">0</span></div>
+<div class="card">ROI<br><span id="roi">0%</span></div>
+</div>
+
+<canvas id="equityChart"></canvas>
+</div>
+
+<script>
+let chart;
+
+document.getElementById("fileInput").addEventListener("change", function(e){
+    const reader = new FileReader();
+    reader.onload = function(event){
+        processHTML(event.target.result);
+    };
+    reader.readAsText(e.target.files[0]);
+});
+
+function processHTML(html){
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+    const rows = doc.querySelectorAll("tr");
+
+    let balance = 0;
+    let equity = [];
+    let profits = [];
+    let wins = 0;
+    let losses = 0;
+    let winAmount = 0;
+    let lossAmount = 0;
+    let largestWin = 0;
+    let largestLoss = 0;
+    let peak = 0;
+    let maxDD = 0;
+
+    rows.forEach(row=>{
+        const cells = row.querySelectorAll("td");
+        if(cells.length > 6){
+            let profit = parseFloat(cells[6].innerText.replace(/[^0-9.-]+/g,""));
+            if(!isNaN(profit)){
+                profits.push(profit);
+                balance += profit;
+                equity.push(balance);
+
+                if(profit > 0){
+                    wins++;
+                    winAmount += profit;
+                    if(profit > largestWin) largestWin = profit;
+                } else {
+                    losses++;
+                    lossAmount += profit;
+                    if(profit < largestLoss) largestLoss = profit;
+                }
+
+                if(balance > peak) peak = balance;
+                let dd = (balance - peak)/peak;
+                if(dd < maxDD) maxDD = dd;
+            }
+        }
+    });
+
+    let netProfit = profits.reduce((a,b)=>a+b,0);
+    let winRate = profits.length ? (wins/profits.length)*100 : 0;
+    let pf = lossAmount !== 0 ? Math.abs(winAmount/lossAmount) : winAmount;
+    let roi = equity.length ? (netProfit/10000)*100 : 0;
+
+    document.getElementById("netProfit").innerText = netProfit.toFixed(2);
+    document.getElementById("winRate").innerText = winRate.toFixed(2)+"%";
+    document.getElementById("pf").innerText = pf.toFixed(2);
+    document.getElementById("dd").innerText = (maxDD*100).toFixed(2)+"%";
+    document.getElementById("totalTrades").innerText = profits.length;
+    document.getElementById("largestWin").innerText = largestWin.toFixed(2);
+    document.getElementById("largestLoss").innerText = largestLoss.toFixed(2);
+    document.getElementById("roi").innerText = roi.toFixed(2)+"%";
+
+    if(chart) chart.destroy();
+    const ctx = document.getElementById("equityChart").getContext("2d");
+    chart = new Chart(ctx,{
+        type:"line",
+        data:{
+            labels: equity.map((_,i)=>i+1),
+            datasets:[{
+                label:"Equity Curve",
+                data: equity,
+                borderColor:"lime",
+                fill:false
+            }]
+        }
+    });
+}
+</script>
+
+</body>
+</html>
